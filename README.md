@@ -39,7 +39,7 @@ Only an organization's name is shown. A personal plan's organization is named af
 
 The account is read from Claude Code's own `.claude.json`: `$CLAUDE_CONFIG_DIR/.claude.json` when that variable is set, and `~/.claude.json` (beside `~/.claude`, not inside it) for the default profile. A copy of the script installed inside a profile's config dir checks that dir first.
 
-The badge is pushed to the right edge using the terminal's width. Set `CLAUDE_STATUSLINE_COLS` if it lands in the wrong place; when the width can't be found or the line is too long, the badge joins the line as one more segment.
+The badge is pushed to the right edge using the terminal's width. Claude Code draws the status line 2 columns in from each side, so the script fills the line to the terminal width minus 4; anything longer would be cut off with `…`. If the badge still ends in `…`, or stops short of the edge, adjust that margin with `CLAUDE_STATUSLINE_MARGIN` (default `4`), or fix the width itself with `CLAUDE_STATUSLINE_COLS`. When the width can't be found or the line is too long, the badge joins the line as one more segment.
 
 ## Prerequisites
 

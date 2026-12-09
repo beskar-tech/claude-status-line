@@ -211,9 +211,12 @@ line="${line}${sep}${seg_dir}${sep}${seg_ctx}${sep}${seg_cost}"
 [ -n "$remaining_seg" ] && line="${line}${sep}${remaining_seg}"
 
 if [ -n "$badge" ]; then
-  cols="$(term_cols)"
-  gap=$(( cols - $(vis_len "$line") - $(vis_len "$badge") - 1 ))
-  if [ "$cols" -gt 0 ] && [ "$gap" -ge 1 ]; then
+  # Claude Code draws the status line 2 columns in from each edge, so it has 4
+  # columns fewer than the terminal; a longer line is cut and ends in "…".
+  # Fill to exactly that width so the badge ends at the visible edge.
+  avail=$(( $(term_cols) - ${CLAUDE_STATUSLINE_MARGIN:-4} ))
+  gap=$(( avail - $(vis_len "$line") - $(vis_len "$badge") ))
+  if [ "$avail" -gt 0 ] && [ "$gap" -ge 1 ]; then
     line="${line}$(printf '%*s' "$gap" '')${badge}"
   else
     line="${line}${sep}${badge}"
