@@ -1,11 +1,11 @@
 # claude-status-line
 
-A compact, colored [statusline](https://docs.claude.com/en/docs/claude-code/statusline) for [Claude Code](https://claude.com/claude-code) — model, reasoning effort, folder/branch, context meter, session cost, and time until your 5‑hour reset, all on one line.
+A compact, colored [statusline](https://docs.claude.com/en/docs/claude-code/statusline) for [Claude Code](https://claude.com/claude-code) — model, reasoning effort, folder/branch, context meter, session cost, and time until your 5‑hour reset on one line, with the signed-in account's plan on the right.
 
 ![Statusline preview](screenshot.png)
 
 ```
-◈ Opus 4.8 │ ↑ xhigh │ claude-status-line ⎇ main │ ▰▰▱▱▱▱▱▱▱▱ 21% · 213.9k/1.0M │ $95.81 │ ◷ 8m left
+◈ Opus 4.8 │ ↑ xhigh │ claude-status-line ⎇ main │ ▰▰▱▱▱▱▱▱▱▱ 21% · 213.9k/1.0M │ $95.81 │ ◷ 8m left        ⬢ TEAM · Acme
 ```
 
 Every number comes straight from the authoritative JSON Claude Code passes on stdin, so it matches `/usage` and the in-app context meter (including 1M‑token windows) — no transcript scraping or reset estimation.
@@ -20,14 +20,32 @@ Every number comes straight from the authoritative JSON Claude Code passes on st
 | `▰▰▱▱▱▱▱▱▱▱ 21% · 213.9k/1.0M` | context‑window usage (green → amber ≥50% → red ≥80%) | `.context_window.used_percentage` / `.total_input_tokens` / `.context_window_size` |
 | `$95.81` | cumulative cost of the **current CLI session** | `.cost.total_cost_usd` |
 | `◷ 8m left` | **exact** time to the 5‑hour session reset (teal → amber <1h → red <30m) | `.rate_limits.five_hour.resets_at` |
+| `⬢ TEAM · Acme` | signed-in account's plan, right-aligned (see below) | `.oauthAccount` in `.claude.json` |
 
 Each segment self-hides when its data is empty — no branch outside a repo, no effort if unset, no session-time segment if the CLI doesn't report a reset.
+
+### Account badge
+
+The badge on the right shows which account the session is signed in to, which helps when you keep several profiles (for example a work one under `CLAUDE_CONFIG_DIR` and a personal one):
+
+| Account | Badge | Color |
+|---|---|---|
+| Enterprise organization | `⬢ ENTERPRISE · Acme Corp` | green |
+| Team organization | `⬢ TEAM · Acme` | cyan |
+| Personal plan (Max, Pro, …) | `⬢ PERSONAL · MAX` | violet |
+| API key, Bedrock or Vertex (no signed-in account) | none | |
+
+Only an organization's name is shown. A personal plan's organization is named after your email address, so it stays off screen.
+
+The account is read from Claude Code's own `.claude.json`: `$CLAUDE_CONFIG_DIR/.claude.json` when that variable is set, and `~/.claude.json` (beside `~/.claude`, not inside it) for the default profile. A copy of the script installed inside a profile's config dir checks that dir first.
+
+The badge is pushed to the right edge using the terminal's width. Set `CLAUDE_STATUSLINE_COLS` if it lands in the wrong place; when the width can't be found or the line is too long, the badge joins the line as one more segment.
 
 ## Prerequisites
 
 - **bash** — the script uses `< <(...)` process substitution, so it isn't POSIX `sh`.
 - **jq** — `brew install jq` (macOS) or `apt install jq` (Debian/Ubuntu).
-- `git`, `awk`, `date`, `tail`, `grep`, `seq` — all standard.
+- `git`, `awk`, `date`, `tail`, `grep`, `seq`, `sed`, `tr`, `wc`, `ps`, `stty` — all standard.
 - A recent Claude Code (2.1.x+) that includes `context_window` and `rate_limits` in the statusline JSON. On older versions the context segment falls back to the session transcript and the session-time segment simply hides.
 
 ## Install
