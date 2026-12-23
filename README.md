@@ -111,8 +111,8 @@ The status line says *where* you are. `now-band` is a separate Claude Code plugi
 | `tldr:` | one line on the session's overall task, written by Haiku from your last few prompts and Claude's last reply after each turn (so a bare "yes" or "LGTM" still makes sense). Until it arrives, or if the call fails, the first sentence of Claude's reply |
 | `❯` | the last prompt you typed |
 | `●` | what Claude is doing right now: `Thinking…`, `Running: <command>`, `Editing <file>`, `Searching code for …`, `Delegating: …`, `Waiting for your answer`, … with a step count |
-| `◐` | Claude's turn is over but sub-agents are still running: nothing is needed from you yet |
-| `✓` / `!` | the turn finished (`Done, waiting for you`, with steps and time), or was interrupted or stopped on an error |
+| `◐` | nothing is needed from you yet: sub-agents are still running, or Claude's reply said so ("I'll bring you each plan as it finishes"), with what happens next |
+| `✓` / `!` | the turn finished and Claude wants something from you (`Waiting for you: approve the revised plan`, with steps and time), or was interrupted or stopped on an error |
 
 Each turn adds one small Haiku call for the tldr, counted in `/cost`. The band hides until you have typed a prompt; collapse it with `ctrl+x ctrl+a`.
 

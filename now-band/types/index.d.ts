@@ -1,4 +1,5 @@
-export type Phase = 'idle' | 'working' | 'done' | 'interrupted' | 'error'
+/** `handsoff`: the turn ended but Claude said nothing is needed from the person yet. */
+export type Phase = 'idle' | 'working' | 'done' | 'handsoff' | 'interrupted' | 'error'
 
 export type Activity = {
   phase: Phase

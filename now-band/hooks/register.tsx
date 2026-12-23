@@ -21,11 +21,37 @@ const agents = atom({ plugin: 'now-band', key: 'agents' } as const, [] as string
 
 const TLDR_SYSTEM = [
   'You label a coding session so someone glancing back knows what is going on.',
-  'Given the recent prompts (oldest first) and the start of the assistant\'s last reply,',
-  'write ONE line, at most 12 words, present tense, starting with "we are" or "we have",',
-  'naming the overall task, not just the last step. Short replies like "yes" or "LGTM" mean',
-  'the user approved the previous step. No quotes, no trailing period, no preamble.',
+  'You get the recent prompts (oldest first) and the assistant\'s last reply (its start and end).',
+  'Short prompts like "yes" or "LGTM" mean the user approved the previous step.',
+  'Answer with exactly three lines and nothing else:',
+  'TLDR: at most 12 words, present tense, starting with "we are" or "we have", naming the overall task, not just the last step.',
+  'NEEDS_USER: yes if the reply asks the user to decide, answer, approve, test or do something now; no if it says nothing is needed yet',
+  '(for example it will report back when background work, sessions or agents finish).',
+  'NEXT: at most 12 words. If NEEDS_USER is yes, what the user must do ("approve the revised plan");',
+  'if no, what happens next without them ("Claude brings each revised plan as its session finishes").',
+  'No quotes, no trailing periods.',
 ].join(' ')
+
+// Wording that says the person has nothing to do yet: the quick guess made
+// before the small model answers.
+const HANDS_OFF =
+  /\b(you don'?t need to do anything|nothing (is )?needed from you|no action (is )?needed|nothing for you to do|no need to do anything|i'?ll (bring|report|ping|come back|let you know|update you|get back)|will report back)\b/i
+
+type Reading = { tldr: string; needsUser: boolean | null; next: string }
+
+// The small model's three lines, as far as they can be read.
+function parseReading(text: string): Reading {
+  const field = (name: string) => {
+    const m = text.match(new RegExp(`^\\s*${name}\\s*:\\s*(.+)$`, 'im'))
+    return m?.[1] ? oneLine(m[1].replace(/^["']|["'.]+$/g, ''), 100) : ''
+  }
+  const needs = field('NEEDS_USER').toLowerCase()
+  return {
+    tldr: field('TLDR'),
+    needsUser: needs.startsWith('y') ? true : needs.startsWith('n') ? false : null,
+    next: field('NEXT'),
+  }
+}
 
 // The first sentence of a reply, without markdown: the fallback tldr.
 function firstSentence(text: string): string {
@@ -143,25 +169,42 @@ export const register: Register = on => {
       phase === 'done' ? 'Done, waiting for you' : phase === 'interrupted' ? 'Interrupted' : 'Stopped on an error'
     await update($, activity, a => ({ phase, detail: ended, steps: a.steps, seconds }))
 
-    // The tldr: a quick fallback now, then a small model's one-liner, which
-    // runs after the turn is shown so it never holds the turn up.
+    // The tldr and whether the person is needed: a quick guess now, then a
+    // small model's reading, which runs after the turn is shown so it never
+    // holds the turn up.
     const reply = typeof result.text === 'string' ? result.text : ''
     if (phase === 'done' && reply.trim() !== '') {
       const fallback = firstSentence(reply)
       await update($, tldr, t => t ?? fallback)
+      if (HANDS_OFF.test(reply)) {
+        await update($, activity, (a): Activity => ({ ...a, phase: 'handsoff', detail: 'Nothing needed from you right now' }))
+      }
       const prompts = await read($, recent)
       const ask = [
         'Recent prompts:',
         ...prompts.map((p, i) => `${i + 1}. ${p}`),
         '',
-        'Start of the last reply:',
-        reply.slice(0, 1500),
+        'The last reply:',
+        reply.length > 2400 ? `${reply.slice(0, 1200)}\n[…]\n${reply.slice(-1200)}` : reply,
       ].join('\n')
       void $.model
-        .complete({ model: 'haiku', system: TLDR_SYSTEM, prompt: ask, maxTokens: 60, timeoutMs: 20000 })
+        .complete({ model: 'haiku', system: TLDR_SYSTEM, prompt: ask, maxTokens: 120, timeoutMs: 20000 })
         .then(async r => {
-          const line = r.isAnswered ? oneLine(r.text.replace(/^tl;?dr:?\s*/i, '').replace(/^["']|["'.]$/g, ''), 100) : ''
-          await update($, tldr, () => (line !== '' ? line : fallback))
+          const reading = r.isAnswered ? parseReading(r.text) : { tldr: '', needsUser: null, next: '' }
+          await update($, tldr, () => (reading.tldr !== '' ? reading.tldr : fallback))
+          if (reading.needsUser === null) return
+          // Only rewrite the line if no new turn has started since.
+          await update($, activity, (a): Activity => {
+            if (a.phase !== 'done' && a.phase !== 'handsoff') return a
+            if (reading.needsUser) {
+              return { ...a, phase: 'done', detail: reading.next ? `Waiting for you: ${reading.next}` : 'Done, waiting for you' }
+            }
+            return {
+              ...a,
+              phase: 'handsoff',
+              detail: reading.next ? `Nothing needed from you right now · next: ${reading.next}` : 'Nothing needed from you right now',
+            }
+          })
         })
         .catch(() => update($, tldr, () => fallback))
     }
@@ -181,7 +224,15 @@ export const register: Register = on => {
     const running = e.props.isWorking || now.phase === 'working'
     const background = !running && helpers.length > 0
     const subs = `${helpers.length} sub-agent${helpers.length === 1 ? '' : 's'}`
-    const mark = running ? '●' : background ? '◐' : now.phase === 'done' ? '✓' : now.phase === 'idle' ? '○' : '!'
+    const mark = running
+      ? '●'
+      : background || now.phase === 'handsoff'
+        ? '◐'
+        : now.phase === 'done'
+          ? '✓'
+          : now.phase === 'idle'
+            ? '○'
+            : '!'
     const stats: string[] = []
     if (now.steps > 0) stats.push(`${now.steps} step${now.steps === 1 ? '' : 's'}`)
     if (running && helpers.length > 0) stats.push(`${subs} running`)
