@@ -1,0 +1,6 @@
+{
+  "name": "now-band",
+  "version": "0.1.0",
+  "description": "A grey band above the prompt: your last prompt, and what Claude is doing right now.",
+  "types": "./types/index.d.ts"
+}

@@ -1,0 +1,11 @@
+{
+  "name": "claude-status-line",
+  "owner": { "name": "Beskar" },
+  "plugins": [
+    {
+      "name": "now-band",
+      "source": "./now-band",
+      "description": "A grey band above the prompt: a tldr of the session, your last prompt, and what Claude is doing right now."
+    }
+  ]
+}

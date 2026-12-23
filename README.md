@@ -96,6 +96,44 @@ cat ~/.claude/.last-stdin.json | ~/.claude/statusline.sh; echo
 
 For a deeper walkthrough of how the extraction works and why, see [`statusline-setup.md`](statusline-setup.md).
 
+## now-band: what's going on, above the prompt
+
+The status line says *where* you are. `now-band` is a separate Claude Code plugin, in [`now-band/`](now-band/), that says *what is happening*: a grey band with white text just above the prompt box, so coming back from another window you can tell at a glance what the session is doing and whether it needs you.
+
+```
+ tldr: we are adding a session summary line to the prompt band
+ ❯ LGTM, go ahead
+ ◐ Nothing needed from you right now, 2 sub-agents working: Review diff, Search logs  ·  9 steps  ·  31s
+```
+
+| Line | Shows |
+|---|---|
+| `tldr:` | one line on the session's overall task, written by Haiku from your last few prompts and Claude's last reply after each turn (so a bare "yes" or "LGTM" still makes sense). Until it arrives, or if the call fails, the first sentence of Claude's reply |
+| `❯` | the last prompt you typed |
+| `●` | what Claude is doing right now: `Thinking…`, `Running: <command>`, `Editing <file>`, `Searching code for …`, `Delegating: …`, `Waiting for your answer`, … with a step count |
+| `◐` | Claude's turn is over but sub-agents are still running: nothing is needed from you yet |
+| `✓` / `!` | the turn finished (`Done, waiting for you`, with steps and time), or was interrupted or stopped on an error |
+
+Each turn adds one small Haiku call for the tldr, counted in `/cost`. The band hides until you have typed a prompt; collapse it with `ctrl+x ctrl+a`.
+
+### Install
+
+At the prompt of a Claude Code terminal session:
+
+```
+/plugin install now-band --marketplace beskar-tech/claude-status-line
+```
+
+Answer `y` to add the marketplace, then pick a scope (user scope is first; press Enter). From a shell instead:
+
+```bash
+claude plugin install now-band --marketplace beskar-tech/claude-status-line
+```
+
+In the desktop app, where `/plugin` does not run: click **+** next to the prompt box, then **Plugins**, **Add marketplace** with `beskar-tech/claude-status-line`, then **Add plugin**.
+
+The band appears in the session it was installed in from then on, and in every session after that.
+
 ## Uninstall
 
 Remove the `statusLine` key from `~/.claude/settings.json`, then optionally:
@@ -103,6 +141,8 @@ Remove the `statusLine` key from `~/.claude/settings.json`, then optionally:
 ```bash
 rm ~/.claude/statusline.sh
 ```
+
+To remove the band: `claude plugin uninstall now-band`.
 
 ## License
 
